@@ -1,0 +1,764 @@
+-- =============================================================================
+-- [ VERITY MODS V1 - MEDIUM FRAME SIZE MOBILE POSITION FIXED ]
+-- =============================================================================
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local CoreGui = game:GetService("CoreGui")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+local HttpService = game:GetService("HttpService")
+
+-- Bersihkan UI lama jika dieksekusi ulang
+if CoreGui:FindFirstChild("VerityModsUI") then
+    CoreGui.VerityModsUI:Destroy()
+end
+
+-- Folder Penyimpanan Config (Mendukung Executor Mobile Umum)
+local FolderName = "VerityMods_Configs"
+if makefolder and isfolder and not isfolder(FolderName) then
+    makefolder(FolderName)
+end
+
+-- =============================================================================
+-- [ CONFIG & DEFAULT SETTINGS ]
+-- =============================================================================
+local ActiveImageID = "rbxassetid://99128723517910"
+local OriginalAmbient = Lighting.Ambient
+local OriginalColorShift = Lighting.ColorShift_Top
+
+local Settings = {
+    Aimbot = false, 
+    TeamCheck = false, 
+    WallCheck = false,
+    ESP_Box = false, 
+    ESP_Name = false, 
+    ESP_Distance = false, 
+    ESP_Health = false,
+    FullBright = false, 
+    SpeedEnabled = false, 
+    SpeedValue = 16, 
+    JumpEnabled = false, 
+    JumpValue = 50,
+}
+
+-- Target fungsi UI update eksternal saat Load Config dipanggil
+local UI_Update_Callbacks = {}
+
+-- Base ScreenGui
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "VerityModsUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = CoreGui
+
+-- =============================================================================
+-- [ DRAG ENGINE SYSTEM ]
+-- =============================================================================
+local function MakeDraggable(frame, dragHandle)
+    local dragToggle = nil
+    local dragStart = nil
+    local startPos = nil
+
+    dragHandle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragToggle = true
+            dragStart = input.Position
+            startPos = frame.Position
+            
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragToggle = false
+                end
+            end)
+        end
+    end)
+
+    dragHandle.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            if dragToggle then
+                local delta = input.Position - dragStart
+                TweenService:Create(frame, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                    Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+                }):Play()
+            end
+        end
+    end)
+end
+
+-- Floating Open Button
+local OpenBtn = Instance.new("ImageButton")
+OpenBtn.Name = "OpenButton"
+OpenBtn.Size = UDim2.new(0, 50, 0, 50)
+OpenBtn.Position = UDim2.new(0.05, 0, 0.2, 0)
+OpenBtn.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+OpenBtn.Image = ActiveImageID
+OpenBtn.Visible = false
+OpenBtn.Active = true
+OpenBtn.Parent = ScreenGui
+
+Instance.new("UICorner", OpenBtn).CornerRadius = UDim.new(0, 12)
+local OpenStroke = Instance.new("UIStroke", OpenBtn)
+OpenStroke.Color = Color3.fromRGB(0, 255, 136)
+OpenStroke.Thickness = 1.5
+
+MakeDraggable(OpenBtn, OpenBtn)
+
+-- Main Window Frame (UKURAN SEDANG: Lebar 520, Tinggi 290)
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 520, 0, 290)
+MainFrame.Position = UDim2.new(0.5, -260, 0.5, -145)
+MainFrame.BackgroundColor3 = Color3.fromRGB(13, 14, 15)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Parent = ScreenGui
+
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 10)
+local MainStroke = Instance.new("UIStroke", MainFrame)
+MainStroke.Color = Color3.fromRGB(35, 38, 42)
+MainStroke.Thickness = 1.5
+
+-- TopBar Header
+local TopBar = Instance.new("Frame", MainFrame)
+TopBar.Size = UDim2.new(1, 0, 0, 42)
+TopBar.BackgroundColor3 = Color3.fromRGB(18, 20, 22)
+TopBar.BorderSizePixel = 0
+Instance.new("UICorner", TopBar).CornerRadius = UDim.new(0, 10)
+
+local TopBarBlock = Instance.new("Frame", TopBar)
+TopBarBlock.Size = UDim2.new(1, 0, 0, 10)
+TopBarBlock.Position = UDim2.new(0, 0, 1, -10)
+TopBarBlock.BackgroundColor3 = Color3.fromRGB(18, 20, 22)
+TopBarBlock.BorderSizePixel = 0
+
+MakeDraggable(MainFrame, TopBar)
+
+local TitleLogo = Instance.new("ImageLabel", TopBar)
+TitleLogo.Size = UDim2.new(0, 24, 0, 24)
+TitleLogo.Position = UDim2.new(0, 14, 0, 9)
+TitleLogo.BackgroundTransparency = 1
+TitleLogo.Image = ActiveImageID
+
+local Title = Instance.new("TextLabel", TopBar)
+Title.Size = UDim2.new(1, -100, 1, 0)
+Title.Position = UDim2.new(0, 46, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "VERITY MODS"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 14
+Title.Font = Enum.Font.SourceSansBold
+Title.TextXAlignment = Enum.TextXAlignment.Left
+
+local VersionTag = Instance.new("TextLabel", TopBar)
+VersionTag.Size = UDim2.new(0, 54, 0, 18)
+VersionTag.Position = UDim2.new(0, 140, 0, 12)
+VersionTag.BackgroundColor3 = Color3.fromRGB(0, 255, 136)
+VersionTag.Text = "FREE v1"
+VersionTag.TextColor3 = Color3.fromRGB(10, 10, 10)
+VersionTag.TextSize = 10
+VersionTag.Font = Enum.Font.SourceSansBold
+Instance.new("UICorner", VersionTag).CornerRadius = UDim.new(0, 4)
+
+local CloseBtn = Instance.new("TextButton", TopBar)
+CloseBtn.Size = UDim2.new(0, 32, 0, 32)
+CloseBtn.Position = UDim2.new(1, -38, 0, 5)
+CloseBtn.BackgroundTransparency = 1
+CloseBtn.Text = "—"
+CloseBtn.TextColor3 = Color3.fromRGB(150, 155, 165)
+CloseBtn.TextSize = 14
+CloseBtn.Font = Enum.Font.SourceSansBold
+
+OpenBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = true
+    OpenBtn.Visible = false
+end)
+
+CloseBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = false
+    OpenBtn.Visible = true
+end)
+
+-- Sidebar Frame (Disesuaikan dengan tinggi medium frame)
+local Sidebar = Instance.new("Frame", MainFrame)
+Sidebar.Size = UDim2.new(0, 120, 1, -42)
+Sidebar.Position = UDim2.new(0, 0, 0, 42)
+Sidebar.BackgroundColor3 = Color3.fromRGB(10, 11, 12)
+Sidebar.BorderSizePixel = 0
+
+local SidebarLayout = Instance.new("UIListLayout", Sidebar)
+SidebarLayout.Padding = UDim.new(0, 5)
+SidebarLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+local SidePadding = Instance.new("UIPadding", Sidebar)
+SidePadding.PaddingTop = UDim.new(0, 10)
+
+-- Container Halaman Utama
+local ContentContainer = Instance.new("Frame", MainFrame)
+ContentContainer.Size = UDim2.new(1, -135, 1, -54)
+ContentContainer.Position = UDim2.new(0, 128, 0, 48)
+ContentContainer.BackgroundTransparency = 1
+
+-- =============================================================================
+-- [ MODERN UI GENERATOR ]
+-- =============================================================================
+local tabPages = {}
+local tabButtons = {}
+
+local function CreateTab(name)
+    local TabPage = Instance.new("ScrollingFrame")
+    TabPage.Name = name .. "Page"
+    TabPage.Size = UDim2.new(1, 0, 1, 0)
+    TabPage.BackgroundTransparency = 1
+    TabPage.CanvasSize = UDim2.new(0, 0, 0, 0)
+    TabPage.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    TabPage.ScrollBarThickness = 3
+    TabPage.ScrollBarImageColor3 = Color3.fromRGB(45, 48, 52)
+    TabPage.Visible = false
+    TabPage.Parent = ContentContainer
+    
+    local PageLayout = Instance.new("UIListLayout", TabPage)
+    PageLayout.Padding = UDim.new(0, 6)
+    PageLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+    local TabBtn = Instance.new("TextButton", Sidebar)
+    TabBtn.Size = UDim2.new(0, 105, 0, 34)
+    TabBtn.BackgroundColor3 = Color3.fromRGB(10, 11, 12)
+    TabBtn.BorderSizePixel = 0
+    TabBtn.Text = "  " .. name
+    TabBtn.TextColor3 = Color3.fromRGB(140, 145, 155)
+    TabBtn.TextSize = 13
+    TabBtn.Font = Enum.Font.SourceSansBold
+    TabBtn.TextXAlignment = Enum.TextXAlignment.Left
+    Instance.new("UICorner", TabBtn).CornerRadius = UDim.new(0, 5)
+
+    tabPages[name] = TabPage
+    tabButtons[name] = TabBtn
+
+    TabBtn.MouseButton1Click:Connect(function()
+        for _, page in pairs(tabPages) do page.Visible = false end
+        for _, btn in pairs(tabButtons) do 
+            TweenService:Create(btn, TweenInfo.new(0.2), {
+                BackgroundColor3 = Color3.fromRGB(10, 11, 12),
+                TextColor3 = Color3.fromRGB(140, 145, 155)
+            }):Play()
+        end
+        TabPage.Visible = true
+        TweenService:Create(TabBtn, TweenInfo.new(0.2), {
+            BackgroundColor3 = Color3.fromRGB(20, 22, 24),
+            TextColor3 = Color3.fromRGB(0, 255, 136)
+        }):Play()
+    end)
+
+    if name == "Home" then 
+        TabPage.Visible = true 
+        TabBtn.BackgroundColor3 = Color3.fromRGB(20, 22, 24)
+        TabBtn.TextColor3 = Color3.fromRGB(0, 255, 136)
+    end
+    return TabPage
+end
+
+local function AddToggle(parent, text, configKey, default, callback)
+    local TF = Instance.new("Frame", parent)
+    TF.Size = UDim2.new(1, -4, 0, 38)
+    TF.BackgroundColor3 = Color3.fromRGB(18, 20, 22)
+    Instance.new("UICorner", TF).CornerRadius = UDim.new(0, 5)
+    local Stroke = Instance.new("UIStroke", TF)
+    Stroke.Color = Color3.fromRGB(28, 30, 33)
+    Stroke.Thickness = 1
+
+    local L = Instance.new("TextLabel", TF)
+    L.Size = UDim2.new(1, -60, 1, 0)
+    L.Position = UDim2.new(0, 12, 0, 0)
+    L.BackgroundTransparency = 1
+    L.Text = text
+    L.TextColor3 = Color3.fromRGB(215, 220, 225)
+    L.TextSize = 13
+    L.Font = Enum.Font.SourceSans
+    L.TextXAlignment = Enum.TextXAlignment.Left
+
+    local B = Instance.new("TextButton", TF)
+    B.Size = UDim2.new(0, 38, 0, 20)
+    B.Position = UDim2.new(1, -50, 0, 9)
+    B.BackgroundColor3 = default and Color3.fromRGB(0, 255, 136) or Color3.fromRGB(45, 48, 52)
+    B.Text = ""
+    Instance.new("UICorner", B).CornerRadius = UDim.new(0, 10)
+
+    local Circle = Instance.new("Frame", B)
+    Circle.Size = UDim2.new(0, 14, 0, 14)
+    Circle.Position = default and UDim2.new(1, -17, 0, 3) or UDim2.new(0, 3, 0, 3)
+    Circle.BackgroundColor3 = default and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(200, 200, 200)
+    Instance.new("UICorner", Circle).CornerRadius = UDim.new(0, 7)
+
+    local state = default
+    local function updateVisual(newState)
+        state = newState
+        TweenService:Create(B, TweenInfo.new(0.2), {
+            BackgroundColor3 = state and Color3.fromRGB(0, 255, 136) or Color3.fromRGB(45, 48, 52)
+        }):Play()
+        TweenService:Create(Circle, TweenInfo.new(0.2), {
+            Position = state and UDim2.new(1, -17, 0, 3) or UDim2.new(0, 3, 0, 3),
+            BackgroundColor3 = state and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(200, 200, 200)
+        }):Play()
+    end
+
+    B.MouseButton1Click:Connect(function()
+        state = not state
+        updateVisual(state)
+        callback(state)
+    end)
+
+    UI_Update_Callbacks[configKey] = function(val)
+        updateVisual(val)
+        callback(val)
+    end
+end
+
+local function AddSlider(parent, text, configKey, min, max, default, callback)
+    local SF = Instance.new("Frame", parent)
+    SF.Size = UDim2.new(1, -4, 0, 50)
+    SF.BackgroundColor3 = Color3.fromRGB(18, 20, 22)
+    Instance.new("UICorner", SF).CornerRadius = UDim.new(0, 5)
+    local Stroke = Instance.new("UIStroke", SF)
+    Stroke.Color = Color3.fromRGB(28, 30, 33)
+    Stroke.Thickness = 1
+
+    local L = Instance.new("TextLabel", SF)
+    L.Size = UDim2.new(1, -20, 0, 22)
+    L.Position = UDim2.new(0, 12, 0, 3)
+    L.BackgroundTransparency = 1
+    L.Text = text .. ": " .. tostring(default)
+    L.TextColor3 = Color3.fromRGB(215, 220, 225)
+    L.TextSize = 13
+    L.Font = Enum.Font.SourceSans
+    L.TextXAlignment = Enum.TextXAlignment.Left
+
+    local Bar = Instance.new("TextButton", SF)
+    Bar.Size = UDim2.new(1, -24, 0, 5)
+    Bar.Position = UDim2.new(0, 12, 0, 34)
+    Bar.BackgroundColor3 = Color3.fromRGB(45, 48, 52)
+    Bar.Text = ""
+    Instance.new("UICorner", Bar).CornerRadius = UDim.new(0, 2)
+
+    local Fill = Instance.new("Frame", Bar)
+    local percent = (default - min) / (max - min)
+    Fill.Size = UDim2.new(percent, 0, 1, 0)
+    Fill.BackgroundColor3 = Color3.fromRGB(0, 255, 136)
+    Instance.new("UICorner", Fill).CornerRadius = UDim.new(0, 2)
+
+    local function updateSlider(input)
+        local xPos = math.clamp((input.Position.X - Bar.AbsolutePosition.X) / Bar.AbsoluteSize.X, 0, 1)
+        Fill.Size = UDim2.new(xPos, 0, 1, 0)
+        local value = math.floor(min + (xPos * (max - min)))
+        L.Text = text .. ": " .. tostring(value)
+        callback(value)
+    end
+
+    local function forceValue(value)
+        local xPos = math.clamp((value - min) / (max - min), 0, 1)
+        Fill.Size = UDim2.new(xPos, 0, 1, 0)
+        L.Text = text .. ": " .. tostring(value)
+    end
+
+    local dragging = false
+    Bar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then 
+            dragging = true 
+            updateSlider(input) 
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then 
+            updateSlider(input) 
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then 
+            dragging = false 
+        end
+    end)
+
+    UI_Update_Callbacks[configKey] = function(val)
+        forceValue(val)
+        callback(val)
+    end
+end
+
+local function AddButton(parent, text, callback)
+    local B = Instance.new("TextButton", parent)
+    B.Size = UDim2.new(1, -4, 0, 36)
+    B.BackgroundColor3 = Color3.fromRGB(26, 29, 32)
+    B.Text = text
+    B.TextColor3 = Color3.fromRGB(255, 255, 255)
+    B.TextSize = 13
+    B.Font = Enum.Font.SourceSansBold
+    Instance.new("UICorner", B).CornerRadius = UDim.new(0, 5)
+    
+    local Stroke = Instance.new("UIStroke", B)
+    Stroke.Color = Color3.fromRGB(38, 42, 47)
+    Stroke.Thickness = 1
+
+    B.MouseButton1Click:Connect(callback)
+end
+
+-- =============================================================================
+-- [ REGISTER ALL TABS ]
+-- =============================================================================
+local HomeTab = CreateTab("Home")
+local CombatTab = CreateTab("Combat")
+local PlayerTab = CreateTab("Player")
+local VisualTab = CreateTab("Visuals")
+local SettingTab = CreateTab("Settings")
+
+-- Home
+local Banner = Instance.new("Frame", HomeTab)
+Banner.Size = UDim2.new(1, -4, 0, 56)
+Banner.BackgroundColor3 = Color3.fromRGB(18, 20, 22)
+Instance.new("UICorner", Banner).CornerRadius = UDim.new(0, 5)
+
+local WelcomeLabel = Instance.new("TextLabel", Banner)
+WelcomeLabel.Size = UDim2.new(1, -20, 1, 0)
+WelcomeLabel.Position = UDim2.new(0, 12, 0, 0)
+WelcomeLabel.BackgroundTransparency = 1
+WelcomeLabel.Text = "VERITY MODS V1 • ALL FEATURES UNLOCKED\nStatus License: 100% FREE EDITION"
+WelcomeLabel.TextColor3 = Color3.fromRGB(0, 255, 136)
+WelcomeLabel.TextSize = 13
+WelcomeLabel.Font = Enum.Font.SourceSansBold
+WelcomeLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+AddButton(HomeTab, "Copy Official Discord Link", function()
+    if setclipboard then setclipboard("https://discord.gg/veritymods") end
+end)
+
+-- Combat
+AddToggle(CombatTab, "Instant Lock Head", "Aimbot", false, function(v) Settings.Aimbot = v end)
+AddToggle(CombatTab, "Anti-Wall Check (Raycast)", "WallCheck", false, function(v) Settings.WallCheck = v end)
+AddToggle(CombatTab, "Team Check (Ignore Ally)", "TeamCheck", false, function(v) Settings.TeamCheck = v end)
+
+-- Player
+AddToggle(PlayerTab, "Enable WalkSpeed Changer", "SpeedEnabled", false, function(v) Settings.SpeedEnabled = v end)
+AddSlider(PlayerTab, "Kecepatan WalkSpeed", "SpeedValue", 16, 200, 16, function(v) Settings.SpeedValue = v end)
+AddToggle(PlayerTab, "Enable JumpPower Changer", "JumpEnabled", false, function(v) Settings.JumpEnabled = v end)
+AddSlider(PlayerTab, "Daya Lompat JumpPower", "JumpValue", 50, 300, 50, function(v) Settings.JumpValue = v end)
+
+-- Visuals
+AddToggle(VisualTab, "Chams Box ESP", "ESP_Box", false, function(v) Settings.ESP_Box = v end)
+AddToggle(VisualTab, "Text Nama Player ESP", "ESP_Name", false, function(v) Settings.ESP_Name = v end)
+AddToggle(VisualTab, "Jarak Player (Distance) ESP", "ESP_Distance", false, function(v) Settings.ESP_Distance = v end)
+AddToggle(VisualTab, "Bar Darah (Health) ESP", "ESP_Health", false, function(v) Settings.ESP_Health = v end)
+AddToggle(VisualTab, "Aktifkan FullBright Mode", "FullBright", false, function(v)
+    Settings.FullBright = v
+    if v then
+        Lighting.Ambient = Color3.fromRGB(255, 255, 255)
+        Lighting.ColorShift_Top = Color3.fromRGB(255, 255, 255)
+    else
+        Lighting.Ambient = OriginalAmbient
+        Lighting.ColorShift_Top = OriginalColorShift
+    end
+end)
+
+-- =============================================================================
+-- [ SETTINGS: JSON CONFIG SYSTEM BOX (SANGAT LEGA DI MEDIUM FRAME) ]
+-- =============================================================================
+local ConfigBoxFrame = Instance.new("Frame", SettingTab)
+ConfigBoxFrame.Size = UDim2.new(1, -4, 0, 175)
+ConfigBoxFrame.BackgroundColor3 = Color3.fromRGB(18, 20, 22)
+Instance.new("UICorner", ConfigBoxFrame).CornerRadius = UDim.new(0, 6)
+local ConfigBoxStroke = Instance.new("UIStroke", ConfigBoxFrame)
+ConfigBoxStroke.Color = Color3.fromRGB(28, 30, 33)
+
+-- 1. Textbox Nama Config
+local ConfigTextBox = Instance.new("TextBox", ConfigBoxFrame)
+ConfigTextBox.Size = UDim2.new(1, -24, 0, 36)
+ConfigTextBox.Position = UDim2.new(0, 12, 0, 12)
+ConfigTextBox.BackgroundColor3 = Color3.fromRGB(12, 13, 14)
+ConfigTextBox.Text = ""
+ConfigTextBox.PlaceholderText = "Masukkan Nama Config (.json)..."
+ConfigTextBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+ConfigTextBox.PlaceholderColor3 = Color3.fromRGB(100, 105, 115)
+ConfigTextBox.TextSize = 13
+ConfigTextBox.Font = Enum.Font.SourceSans
+Instance.new("UICorner", ConfigTextBox).CornerRadius = UDim.new(0, 5)
+local TextboxStroke = Instance.new("UIStroke", ConfigTextBox)
+TextboxStroke.Color = Color3.fromRGB(35, 38, 42)
+
+-- 2. Tombol Save Config
+local SaveBtn = Instance.new("TextButton", ConfigBoxFrame)
+SaveBtn.Size = UDim2.new(0.5, -16, 0, 34)
+SaveBtn.Position = UDim2.new(0, 12, 0, 56)
+SaveBtn.BackgroundColor3 = Color3.fromRGB(0, 255, 136)
+SaveBtn.Text = "SAVE CONFIG"
+SaveBtn.TextColor3 = Color3.fromRGB(10, 10, 10)
+SaveBtn.TextSize = 12
+SaveBtn.Font = Enum.Font.SourceSansBold
+Instance.new("UICorner", SaveBtn).CornerRadius = UDim.new(0, 5)
+
+-- 3. Tombol Load Config (Membuka Pilihan Dropdown Opsi)
+local LoadBtn = Instance.new("TextButton", ConfigBoxFrame)
+LoadBtn.Size = UDim2.new(0.5, -16, 0, 34)
+LoadBtn.Position = UDim2.new(0.5, 4, 0, 56)
+LoadBtn.BackgroundColor3 = Color3.fromRGB(30, 35, 40)
+LoadBtn.Text = "LOAD OPSI ▼"
+LoadBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+LoadBtn.TextSize = 12
+LoadBtn.Font = Enum.Font.SourceSansBold
+Instance.new("UICorner", LoadBtn).CornerRadius = UDim.new(0, 5)
+local LoadStroke = Instance.new("UIStroke", LoadBtn)
+LoadStroke.Color = Color3.fromRGB(50, 55, 60)
+
+-- Container Dropdown Opsi Config List (Lebih panjang dan lega)
+local DropdownList = Instance.new("ScrollingFrame", ConfigBoxFrame)
+DropdownList.Size = UDim2.new(1, -24, 0, 68)
+DropdownList.Position = UDim2.new(0, 12, 0, 98)
+DropdownList.BackgroundColor3 = Color3.fromRGB(12, 13, 14)
+DropdownList.BorderSizePixel = 0
+DropdownList.CanvasSize = UDim2.new(0, 0, 0, 0)
+DropdownList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+DropdownList.ScrollBarThickness = 4
+DropdownList.Visible = false
+Instance.new("UICorner", DropdownList).CornerRadius = UDim.new(0, 5)
+
+local DropdownLayout = Instance.new("UIListLayout", DropdownList)
+DropdownLayout.Padding = UDim.new(0, 2)
+
+-- Fungsi Update List Dropdown Opsi
+local function RefreshConfigDropdown()
+    for _, child in pairs(DropdownList:GetChildren()) do
+        if child:IsA("TextButton") then child:Destroy() end
+    end
+    
+    if not listfiles or not isfolder or not isfolder(FolderName) then 
+        local FakeBtn = Instance.new("TextButton", DropdownList)
+        FakeBtn.Size = UDim2.new(1, 0, 0, 26)
+        FakeBtn.BackgroundTransparency = 1
+        FakeBtn.Text = "Fitur Folder Tidak Didukung Executor Ini"
+        FakeBtn.TextColor3 = Color3.fromRGB(150, 150, 150)
+        FakeBtn.TextSize = 12
+        FakeBtn.Font = Enum.Font.SourceSans
+        return 
+    end
+
+    local files = listfiles(FolderName)
+    if #files == 0 then
+        local FakeBtn = Instance.new("TextButton", DropdownList)
+        FakeBtn.Size = UDim2.new(1, 0, 0, 26)
+        FakeBtn.BackgroundTransparency = 1
+        FakeBtn.Text = "Belum Ada Config yang Tersimpan"
+        FakeBtn.TextColor3 = Color3.fromRGB(150, 150, 150)
+        FakeBtn.TextSize = 12
+        FakeBtn.Font = Enum.Font.SourceSans
+    else
+        for _, filePath in pairs(files) do
+            local fileName = filePath:match("([^/\\]+)$")
+            if fileName:sub(-5) == ".json" then
+                local FileBtn = Instance.new("TextButton", DropdownList)
+                FileBtn.Size = UDim2.new(1, 0, 0, 26)
+                FileBtn.BackgroundColor3 = Color3.fromRGB(22, 24, 26)
+                FileBtn.BorderSizePixel = 0
+                FileBtn.Text = "  " .. fileName
+                FileBtn.TextColor3 = Color3.fromRGB(230, 235, 240)
+                FileBtn.TextSize = 12
+                FileBtn.Font = Enum.Font.SourceSans
+                FileBtn.TextXAlignment = Enum.TextXAlignment.Left
+
+                FileBtn.MouseButton1Click:Connect(function()
+                    pcall(function()
+                        local rawData = readfile(filePath)
+                        local decoded = HttpService:JSONDecode(rawData)
+                        for key, value in pairs(decoded) do
+                            if Settings[key] ~= nil then
+                                Settings[key] = value
+                                if UI_Update_Callbacks[key] then
+                                    UI_Update_Callbacks[key](value)
+                                end
+                            end
+                        end
+                        ConfigTextBox.Text = fileName
+                        DropdownList.Visible = false
+                    end)
+                end)
+            end
+        end
+    end
+end
+
+-- Event Klik Save
+SaveBtn.MouseButton1Click:Connect(function()
+    local name = ConfigTextBox.Text:gsub(" ", "")
+    if name == "" then name = "DefaultConfig" end
+    if name:sub(-5) ~= ".json" then name = name .. ".json" end
+
+    if writefile and isfolder and isfolder(FolderName) then
+        pcall(function()
+            local jsonString = HttpService:JSONEncode(Settings)
+            writefile(FolderName .. "/" .. name, jsonString)
+            ConfigTextBox.Text = "Sukses Menyimpan!"
+            task.wait(1)
+            ConfigTextBox.Text = name
+            RefreshConfigDropdown()
+        end)
+    end
+end)
+
+-- Event Klik Buka Opsi Load
+LoadBtn.MouseButton1Click:Connect(function()
+    DropdownList.Visible = not DropdownList.Visible
+    if DropdownList.Visible then
+        RefreshConfigDropdown()
+    end
+end)
+
+-- =============================================================================
+-- [ CORE ENGINES RUNTIME ]
+-- =============================================================================
+local Camera = workspace.CurrentCamera
+
+local function GetTrueHead(character)
+    local Head = character:FindFirstChild("Head") or character:FindFirstChild("PlayerHead")
+    if Head and Head:IsA("BasePart") then return Head.Position end
+    local HRP = character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("Torso")
+    if HRP then return HRP.Position + Vector3.new(0, 2.25, 0) end
+    return nil
+end
+
+local function CheckWallVisibility(targetPart)
+    if not Settings.WallCheck then return true end
+    local visible = false
+    pcall(function()
+        local CastParams = RaycastParams.new()
+        CastParams.FilterType = Enum.RaycastFilterType.Exclude
+        CastParams.FilterDescendantsInstances = {LocalPlayer.Character, targetPart.Parent}
+        local OriginPoint = Camera.CFrame.Position
+        local AimDirection = (targetPart.Position - OriginPoint).Unit * (targetPart.Position - OriginPoint).Magnitude
+        local HitResult = workspace:Raycast(OriginPoint, AimDirection, CastParams)
+        if HitResult == nil then visible = true end
+    end)
+    return visible
+end
+
+local function FetchClosestEnemyByFOV()
+    local AimTarget = nil
+    local NearestRayDistance = math.huge
+    
+    for _, targetPlayer in pairs(Players:GetPlayers()) do
+        pcall(function()
+            if targetPlayer ~= LocalPlayer and targetPlayer.Character then
+                if Settings.TeamCheck and targetPlayer.Team and LocalPlayer.Team and targetPlayer.Team == LocalPlayer.Team then return end
+                
+                local Humanoid = targetPlayer.Character:FindFirstChildOfClass("Humanoid")
+                local TrueHeadPos = GetTrueHead(targetPlayer.Character)
+                local BasePartRef = targetPlayer.Character:FindFirstChild("Head") or targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+                
+                if Humanoid and Humanoid.Health > 0 and TrueHeadPos and BasePartRef and CheckWallVisibility(BasePartRef) then
+                    local ScreenVector, OnScreen = Camera:WorldToViewportPoint(TrueHeadPos)
+                    if OnScreen then
+                        local CenterPosition = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+                        local ScreenDistance = (Vector2.new(ScreenVector.X, ScreenVector.Y) - CenterPosition).Magnitude
+                        
+                        if ScreenDistance < NearestRayDistance then
+                            AimTarget = targetPlayer
+                            NearestRayDistance = ScreenDistance
+                        end
+                    end
+                end
+            end
+        end)
+    end
+    return AimTarget
+end
+
+RunService.RenderStepped:Connect(function()
+    if Settings.Aimbot then
+        pcall(function()
+            local SelectedPlayer = FetchClosestEnemyByFOV()
+            if SelectedPlayer and SelectedPlayer.Character then
+                local AimPos = GetTrueHead(SelectedPlayer.Character)
+                if AimPos then
+                    Camera.CFrame = CFrame.new(Camera.CFrame.Position, AimPos)
+                end
+            end
+        end)
+    end
+
+    pcall(function()
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+            local ClientHumanoid = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+            if Settings.SpeedEnabled then ClientHumanoid.WalkSpeed = Settings.SpeedValue end
+            if Settings.JumpEnabled then ClientHumanoid.JumpPower = Settings.JumpValue end
+        end
+    end)
+
+    for _, currentEnemy in pairs(Players:GetPlayers()) do
+        pcall(function()
+            if currentEnemy ~= LocalPlayer and currentEnemy.Character then
+                local EnemyChar = currentEnemy.Character
+                local RootPart = EnemyChar:FindFirstChild("HumanoidRootPart")
+                local TargetHum = EnemyChar:FindFirstChildOfClass("Humanoid")
+
+                if RootPart and TargetHum and TargetHum.Health > 0 then
+                    local allyTeam = false
+                    if Settings.TeamCheck and currentEnemy.Team and LocalPlayer.Team and currentEnemy.Team == LocalPlayer.Team then
+                        allyTeam = true
+                    end
+
+                    local BoxHighlight = EnemyChar:FindFirstChild("Verity_Highlight")
+                    if Settings.ESP_Box and not allyTeam then
+                        if not BoxHighlight then
+                            BoxHighlight = Instance.new("Highlight")
+                            BoxHighlight.Name = "Verity_Highlight"
+                            BoxHighlight.FillColor = Color3.fromRGB(0, 255, 136)
+                            BoxHighlight.FillTransparency = 0.5
+                            BoxHighlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+                            BoxHighlight.Adornee = EnemyChar
+                            BoxHighlight.Parent = EnemyChar
+                        end
+                    else
+                        if BoxHighlight then BoxHighlight:Destroy() end
+                    end
+
+                    local BillboardESP = EnemyChar:FindFirstChild("Verity_Billboard")
+                    if (Settings.ESP_Name or Settings.ESP_Distance or Settings.ESP_Health) and not allyTeam then
+                        if not BillboardESP then
+                            BillboardESP = Instance.new("BillboardGui")
+                            BillboardESP.Name = "Verity_Billboard"
+                            BillboardESP.AlwaysOnTop = true
+                            BillboardESP.Size = UDim2.new(0, 180, 0, 45)
+                            BillboardESP.StudsOffset = Vector3.new(0, 2.8, 0)
+                            
+                            local TextLabelESP = Instance.new("TextLabel", BillboardESP)
+                            TextLabelESP.Name = "RenderLabel"
+                            TextLabelESP.BackgroundTransparency = 1
+                            TextLabelESP.Size = UDim2.new(1, 0, 1, 0)
+                            TextLabelESP.TextColor3 = Color3.fromRGB(255, 255, 255)
+                            TextLabelESP.TextSize = 11
+                            TextLabelESP.Font = Enum.Font.SourceSansBold
+                            
+                            BillboardESP.Parent = EnemyChar
+                            BillboardESP.Adornee = RootPart
+                        end
+                        
+                        local TargetLabel = BillboardESP:FindFirstChild("RenderLabel")
+                        if TargetLabel then
+                            local buildString = ""
+                            local calculatedDistance = 0
+                            if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                                calculatedDistance = math.floor((LocalPlayer.Character.HumanoidRootPart.Position - RootPart.Position).Magnitude)
+                            end
+                            
+                            if Settings.ESP_Name then buildString = buildString .. currentEnemy.Name .. "\n" end
+                            if Settings.ESP_Health then buildString = buildString .. "HP: " .. math.floor(TargetHum.Health) .. " " end
+                            if Settings.ESP_Distance then buildString = buildString .. "[" .. calculatedDistance .. "m]" end
+                            TargetLabel.Text = buildString
+                        end
+                    else
+                        if BillboardESP then BillboardESP:Destroy() end
+                    end
+                else
+                    if EnemyChar:FindFirstChild("Verity_Highlight") then EnemyChar.Verity_Highlight:Destroy() end
+                    if EnemyChar:FindFirstChild("Verity_Billboard") then EnemyChar.Verity_Billboard:Destroy() end
+                end
+            end
+        end)
+    end
+end)
